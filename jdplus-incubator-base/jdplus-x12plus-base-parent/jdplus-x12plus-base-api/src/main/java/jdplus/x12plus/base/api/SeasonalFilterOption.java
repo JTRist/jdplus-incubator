@@ -53,5 +53,6 @@ public enum SeasonalFilterOption {
     /**
      *
      */
-    Msr;
+    Msr,
+    CrossValidation;
 }

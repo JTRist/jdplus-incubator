@@ -54,14 +54,16 @@ public class RawX11Kernel {
 
     public RawX11Results process(DoubleSeq data, X11Context context) {
         clear();
+        SeasonalFilterSelection selection = new SeasonalFilterSelection();
         bstep = new X11BStep();
-        bstep.process(data, context);
+        bstep.process(data, context, selection);
         cstep = new X11CStep();
-        cstep.process(data, context.remove(data, bstep.getB20()), context);
+        cstep.process(data, context.remove(data, bstep.getB20()), context, selection);
         dstep = new X11DStep();
-        dstep.process(data, context.remove(data, cstep.getC20()), context);
+        dstep.process(data, context.remove(data, cstep.getC20()), context, selection);
 
         return RawX11Results.builder()
+                .crossValidationResults(selection.getResults())
                 .mode(context.getMode())
                 .b1(bstep.getB1())
                 .b2(bstep.getB2())

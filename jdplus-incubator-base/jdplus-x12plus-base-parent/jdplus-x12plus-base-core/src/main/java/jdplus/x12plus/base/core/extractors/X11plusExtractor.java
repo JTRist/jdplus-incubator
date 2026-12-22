@@ -24,6 +24,8 @@ import nbbrd.design.Development;
 import nbbrd.service.ServiceProvider;
 import jdplus.x12plus.base.api.X11plusDictionaries;
 import jdplus.x12plus.base.core.X11plusResults;
+import jdplus.x12plus.base.api.CrossValidationTable;
+import jdplus.x12plus.base.core.CrossValidation;
 
 /**
  *
@@ -34,6 +36,10 @@ import jdplus.x12plus.base.core.X11plusResults;
 public class X11plusExtractor extends InformationMapping<X11plusResults> {
 
     public X11plusExtractor() {
+
+        for (CrossValidationTable table : CrossValidationTable.values()) {
+            set("cv." + table.name(), CrossValidation.Result.class, source -> source.getCrossValidationResults().get(table));
+        }
 
 //        set(SaDictionaries.T_CMP, TsData.class, source -> source.getD12());
 //        set(SaDictionaries.SA_CMP, TsData.class, source -> source.getD11());

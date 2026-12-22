@@ -68,6 +68,14 @@ public class X11SeasonalFiltersFactory {
     }
 
     public static ISymmetricFiltering filter(Number period, SeasonalFilterOption option) {
+        return filter(period, option, false);
+    }
+
+    static ISymmetricFiltering crossValidationFilter(int period, SeasonalFilterOption option) {
+        return filter(period, option, true);
+    }
+
+    private static ISymmetricFiltering filter(Number period, SeasonalFilterOption option, boolean crossValidation) {
 
         SymmetricFilter sfilter = null;
         IFiniteFilter[] efilters = null;
@@ -96,7 +104,7 @@ public class X11SeasonalFiltersFactory {
         }
 
         if (period instanceof Integer) {
-            return new DefaultFilter(period.intValue(), sfilter, new AsymmetricEndPoints(efilters, 0));
+            return new DefaultFilter(period.intValue(), sfilter, new AsymmetricEndPoints(efilters, 0), crossValidation);
         } else {
             return new AnyFilter(period.doubleValue(), sfilter, efilters);
         }
@@ -107,11 +115,13 @@ public class X11SeasonalFiltersFactory {
         private final SymmetricFilter sfilter;
         private final IEndPointsProcessor endpoints;
         private final int period;
+        private final boolean crossValidation;
 
-        DefaultFilter(final int period, final SymmetricFilter sfilter, final IEndPointsProcessor endpoints) {
+        DefaultFilter(final int period, final SymmetricFilter sfilter, final IEndPointsProcessor endpoints, boolean crossValidation) {
             this.period = period;
             this.sfilter = sfilter;
             this.endpoints = endpoints;
+            this.crossValidation = crossValidation;
         }
 
         @Override
@@ -120,10 +130,19 @@ public class X11SeasonalFiltersFactory {
             DataBlock out = DataBlock.of(x);
             DataBlock input = DataBlock.of(in);
             int n = sfilter.length() / 2;
+            int cycles = in.length() / period;
+            int roundedCycles = in.length() % period == 0 ? cycles : cycles + 1;
             for (int i = 0; i < period; ++i) {
                 DataBlock cin = input.extract(i, -1, period);
                 DataBlock cout = out.extract(i, -1, period);
-                sfilter.apply(cin, cout.drop(n, n));
+                // Main's X11SeasonalFilterProcessor uses stable seasonal means for short CV inputs.
+                if (crossValidation && (cycles < 5 || (n >= 8 && roundedCycles < 20))) {
+                    cout.set(cin.average());
+                    continue;
+                }
+                if (!crossValidation || 2 * n < cin.length()) {
+                    sfilter.apply(cin, cout.drop(n, n));
+                }
                 if (endpoints != null) {
                     endpoints.process(cin, cout);
                 }

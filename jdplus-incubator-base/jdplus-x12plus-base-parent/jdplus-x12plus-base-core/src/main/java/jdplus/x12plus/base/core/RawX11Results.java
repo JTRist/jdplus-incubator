@@ -8,6 +8,8 @@ package jdplus.x12plus.base.core;
 import jdplus.sa.base.api.DecompositionMode;
 import jdplus.toolkit.base.api.data.DoubleSeq;
 import jdplus.toolkit.base.api.information.GenericExplorable;
+import java.util.Map;
+import jdplus.x12plus.base.api.CrossValidationTable;
 
 /**
  *
@@ -24,5 +26,8 @@ public class RawX11Results implements GenericExplorable{
     DoubleSeq d1, d2, d4, d5, d6, d7, d8, d10, d11, d12, d13;
 
     DecompositionMode mode;
+
+    @lombok.Builder.Default
+    Map<CrossValidationTable, CrossValidation.Result> crossValidationResults = Map.of();
 
 }

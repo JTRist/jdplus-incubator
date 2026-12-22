@@ -24,6 +24,12 @@ import jdplus.x12plus.base.api.X11plusSpec;
 import tck.demetra.data.Data;
 import jdplus.x12plus.base.api.X12plusSpec;
 import org.junit.jupiter.api.Test;
+import jdplus.toolkit.base.api.processing.ProcessingLog;
+import java.util.concurrent.atomic.AtomicReference;
+import jdplus.toolkit.base.api.timeseries.TsData;
+import jdplus.sa.base.api.SaDictionaries;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  *
@@ -43,7 +49,15 @@ public class X12plusKernelTest {
                 .benchmarking(SaBenchmarkingSpec.DEFAULT_DISABLED)
                 .build();
         X12plusKernel kernel = X12plusKernel.of(spec, null);
-        X12plusResults rslt = kernel.process(Data.TS_ABS_RETAIL, null);
+        AtomicReference<Exception> error = new AtomicReference<>();
+        X12plusResults rslt = kernel.process(Data.TS_ABS_RETAIL, new ProcessingLog() {
+            @Override
+            public void error(Exception ex) {
+                error.set(ex);
+                ex.printStackTrace();
+            }
+        });
+        assertNotNull(rslt, () -> String.valueOf(error.get()));
     }
 
     @Test
@@ -76,6 +90,31 @@ public class X12plusKernelTest {
         X12plusKernel kernel = X12plusKernel.of(spec, null);
         X12plusResults rslt = kernel.process(Data.TS_ABS_RETAIL, null);
      }
+
+    @Test
+    public void testShortSeriesResults() {
+        TsData data = TsData.ofInternal(Data.TS_ABS_RETAIL.getStart(),
+                Data.TS_ABS_RETAIL.getValues().extract(0, 93).toArray());
+        for (ModellingSpec preprocessing : new ModellingSpec[]{ModellingSpec.FULL, ModellingSpec.DISABLED}) {
+            for (SeasonalFilterOption option : new SeasonalFilterOption[]{SeasonalFilterOption.S3X5, SeasonalFilterOption.CrossValidation}) {
+                X12plusSpec spec = X12plusSpec.builder()
+                        .preprocessing(preprocessing)
+                        .x11(X11plusSpec.createDefault(true, 12, option))
+                        .build();
+                X12plusResults result = X12plusKernel.of(spec, null).process(data, new ProcessingLog() {
+                    @Override
+                    public void error(Exception error) {
+                        throw new AssertionError(error);
+                    }
+                });
+                assertNotNull(result, option.name());
+                TsData adjusted = result.getData(SaDictionaries.SA, TsData.class);
+                assertNotNull(adjusted, option.name());
+                assertEquals(data.getDomain(), adjusted.getDomain());
+                assertNotNull(result.getData(SaDictionaries.T, TsData.class));
+            }
+        }
+    }
 
     public static void main(String[] args) {
         X12plusSpec spec = X12plusSpec.builder()

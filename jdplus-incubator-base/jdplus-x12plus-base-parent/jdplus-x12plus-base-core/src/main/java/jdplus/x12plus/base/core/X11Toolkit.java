@@ -36,6 +36,7 @@ public class X11Toolkit {
         TsPeriod start = data.getStart();
 
         return X11plusResults.builder()
+                .crossValidationResults(decomp.getCrossValidationResults())
                 .mode(decomp.getMode())
                 .b1(TsData.of(start, decomp.getB1()))
                 .b2(TsData.of(start, decomp.getB2()))

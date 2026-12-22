@@ -208,6 +208,46 @@ class DefaultExtremeValuesCorrector {
         return DoubleSeq.of(ns);
     }
 
+    public void setSweights(DoubleSeq weights) {
+        sweights = weights;
+    }
+
+    // Keep the Main CV replacement algorithm separate from ordinary outlier correction.
+    public DoubleSeq computeCVCorrections(DoubleSeq s, int period) {
+        this.period = period;
+        int n = s.length();
+        double[] ns = new double[n];
+        int beg = start;
+        double[] avgs = null;
+        for (int i = 0; i < n; i++) {
+            double x = 0;
+            int[] pos = searchPositionsForOutlierCorrection(i, period);
+            if (pos != null) {
+                for (int k = 0; k < 4; k++) {
+                    x += s.get(pos[k]);
+                }
+                x *= 1.0 / 4.0;
+                ns[i] = x;
+            } else {
+                if (avgs == null) {
+                    DoubleSeq data = s.drop(start, n);
+                    avgs = new double[period];
+                    for (int j = 0; j < period; ++j) {
+                        double a = 0;
+                        int m = 0;
+                        for (int k = j; k < data.length(); k += period) {
+                            a += data.get(k);
+                            ++m;
+                        }
+                        avgs[j] = a / m;
+                    }
+                }
+                ns[i] = avgs[(beg + i) % period];
+            }
+        }
+        return DoubleSeq.of(ns);
+    }
+
     /**
      * Gets the correction factors. The correction factors are computed on the
      * original series, using the weights of each observation. The corrections

@@ -6,6 +6,7 @@ package jdplus.x12plus.desktop.plugin.x12.ui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import jdplus.sa.base.api.SaDictionaries;
@@ -33,6 +34,13 @@ import jdplus.toolkit.desktop.plugin.TsDynamicProvider;
 import jdplus.toolkit.desktop.plugin.html.HtmlElement;
 import jdplus.toolkit.desktop.plugin.html.HtmlElements;
 import jdplus.toolkit.desktop.plugin.html.HtmlHeader;
+import jdplus.toolkit.desktop.plugin.html.AbstractHtmlElement;
+import jdplus.toolkit.desktop.plugin.html.Bootstrap4;
+import jdplus.toolkit.desktop.plugin.html.HtmlStream;
+import jdplus.toolkit.desktop.plugin.html.HtmlTable;
+import jdplus.toolkit.desktop.plugin.html.HtmlTableCell;
+import jdplus.toolkit.desktop.plugin.html.HtmlTableHeader;
+import jdplus.toolkit.desktop.plugin.html.HtmlTag;
 import jdplus.toolkit.desktop.plugin.html.core.HtmlDiagnosticsSummary;
 import jdplus.toolkit.desktop.plugin.html.modelling.HtmlRegSarima;
 import jdplus.toolkit.desktop.plugin.modelling.ForecastsFactory;
@@ -56,6 +64,9 @@ import jdplus.toolkit.desktop.plugin.ui.processing.stats.ResidualsUI;
 import jdplus.toolkit.desktop.plugin.ui.processing.stats.SpectrumUI;
 import jdplus.x12plus.base.api.X11plusDictionaries;
 import jdplus.x12plus.base.api.X12plusDictionaries;
+import jdplus.x12plus.base.api.CrossValidationTable;
+import jdplus.x12plus.base.api.SeasonalFilterOption;
+import jdplus.x12plus.base.core.CrossValidation;
 import jdplus.x12plus.base.core.X11plusResults;
 import jdplus.x12plus.base.core.x12.X12plusDiagnostics;
 import jdplus.x12plus.base.core.x12.X12plusDocument;
@@ -636,6 +647,53 @@ public class X12plusViewFactory extends ProcDocumentViewFactory<X12plusDocument>
     }
 
     // </editor-fold>
+    @ServiceProvider(service = IProcDocumentItemFactory.class, position = 4070)
+    public static class X11FiltersFactory extends ProcDocumentItemFactory<X12plusDocument, HtmlElement> {
+
+        public X11FiltersFactory() {
+            super(X12plusDocument.class, X11_FILTERS, DECOMPOSITIONEXTRACTOR.andThen(decomposition -> {
+                if (decomposition == null || decomposition.getCrossValidationResults().isEmpty()) {
+                    return null;
+                }
+                return new AbstractHtmlElement() {
+                    @Override
+                    public void write(HtmlStream stream) throws IOException {
+                        stream.write(HtmlTag.HEADER1, "Final filters").newLine();
+                        stream.write("Cross Validation Results: ").newLine();
+                        for (CrossValidationTable table : CrossValidationTable.values()) {
+                            CrossValidation.Result result = decomposition.getCrossValidationResults().get(table);
+                            if (result == null) {
+                                continue;
+                            }
+                            stream.write("Table for filter selection: " + table).newLine();
+                            stream.write("Selected Filter: " + result.getSelectedFilter()).newLines(2);
+                            stream.open(new HtmlTable());
+                            stream.open(HtmlTag.TABLEROW);
+                            stream.write(new HtmlTableHeader("Filter").withClass(Bootstrap4.TEXT_LEFT));
+                            stream.write(new HtmlTableHeader(result.getCriterion()).withClass(Bootstrap4.TEXT_LEFT));
+                            stream.close(HtmlTag.TABLEROW);
+                            for (SeasonalFilterOption option : SeasonalFilterOption.values()) {
+                                Double score = result.getScores().get(option);
+                                if (score != null) {
+                                    stream.open(HtmlTag.TABLEROW);
+                                    stream.write(new HtmlTableCell(option.name()).withClass(Bootstrap4.TEXT_LEFT));
+                                    stream.write(new HtmlTableCell(df4.format(score)).withClass(Bootstrap4.TEXT_LEFT));
+                                    stream.close(HtmlTag.TABLEROW);
+                                }
+                            }
+                            stream.close(HtmlTag.TABLE).newLine();
+                        }
+                    }
+                };
+            }), new HtmlItemUI());
+        }
+
+        @Override
+        public int getPosition() {
+            return 4070;
+        }
+    }
+
     // <editor-fold defaultstate="collapsed" desc="BENCHMARKING">
     @ServiceProvider(service = IProcDocumentItemFactory.class, position = 4900)
     public static class BenchmarkingFactory extends ProcDocumentItemFactory<X12plusDocument, BenchmarkingUI.Input> {

@@ -42,7 +42,13 @@ public class X12plusDocument extends AbstractTsDocument<X12plusSpec, X12plusResu
 
     @Override
     protected X12plusResults internalProcess(X12plusSpec spec, TsData data) {
-        return X12plusKernel.of(spec, context).process(data, ProcessingLog.dummy());
+        return X12plusKernel.of(spec, context).process(data, new ProcessingLog() {
+            @Override
+            public void error(Exception error) {
+                System.getLogger(X12plusDocument.class.getName())
+                        .log(System.Logger.Level.ERROR, "X12+ processing failed", error);
+            }
+        });
     }
 
 }

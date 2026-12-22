@@ -20,6 +20,7 @@ import jdplus.toolkit.base.core.data.DataBlock;
 import jdplus.toolkit.base.core.math.linearfilters.IFiltering;
 import jdplus.toolkit.base.core.math.linearfilters.SymmetricFilter;
 import jdplus.toolkit.base.api.data.DoubleSeq;
+import jdplus.x12plus.base.api.CrossValidationTable;
 
 /**
  *
@@ -29,8 +30,14 @@ public class X11CStep {
 
     private DoubleSeq refSeries, c1, c2, c4, c5, c6, c7, c9, c10, c11, c12, c13, c17, c20;
     private int c2drop;
+    private SeasonalFilterSelection selection;
 
     public void process(DoubleSeq refSeries, DoubleSeq input, X11Context context) {
+        process(refSeries, input, context, new SeasonalFilterSelection());
+    }
+
+    void process(DoubleSeq refSeries, DoubleSeq input, X11Context context, SeasonalFilterSelection selection) {
+        this.selection = selection;
         this.refSeries=refSeries;
         c1 = input;
         c2(context);
@@ -53,7 +60,7 @@ public class X11CStep {
     }
 
     private void c5(X11Context context) {
-        IFiltering filter = context.getInitialSeasonalFiltering();
+        IFiltering filter = selection.filter(context, CrossValidationTable.C4, c4, true);
         DoubleSeq c5a = filter.process(c4);
         c5 = DefaultSeasonalNormalizer.normalize(c5a, c2drop, context);
     }
@@ -77,7 +84,7 @@ public class X11CStep {
     }
 
     private void cfinal(X11Context context) {
-        IFiltering filter = context.getFinalSeasonalFiltering();
+        IFiltering filter = selection.filter(context, CrossValidationTable.C9, c9, false);
         DoubleSeq c10a = filter.process(c9);
         c10=DefaultSeasonalNormalizer.normalize(c10a, 0, context);
         c11=context.remove(refSeries, c10);

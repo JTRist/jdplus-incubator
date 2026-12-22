@@ -25,6 +25,11 @@ import jdplus.toolkit.base.api.math.linearfilters.LocalPolynomialFilterSpec;
 import jdplus.toolkit.base.core.math.linearfilters.IQuasiSymmetricFiltering;
 import jdplus.toolkit.base.core.math.linearfilters.ISymmetricFiltering;
 import jdplus.x12plus.base.api.X11plusSpec;
+import jdplus.x12plus.base.api.DefaultSeasonalFilterSpec;
+import jdplus.x12plus.base.api.SeasonalFilterSpec;
+import jdplus.x12plus.base.api.SeasonalFilterOption;
+import jdplus.x12plus.base.api.CrossValidationTable;
+import jdplus.x12plus.base.api.CrossValidationSeasonalFilterOptions;
 
 /**
  *
@@ -42,17 +47,53 @@ public class X11Context {
     
     IQuasiSymmetricFiltering trendFiltering;
     ISymmetricFiltering initialSeasonalFiltering, finalSeasonalFiltering;
+
+    boolean crossValidation;
+    CrossValidationTable crossValidationSelectionTable;
+    CrossValidationSeasonalFilterOptions crossValidationSeasonalFilterOptions;
+    int backcastHorizon, forecastHorizon;
     
     public static X11Context of(X11plusSpec spec, Number period){
+        boolean cv = isCrossValidation(spec.getFinalSeasonalFilter());
+        if (isCrossValidation(spec.getInitialSeasonalFilter()) && !cv) {
+            throw new X11Exception("Cross validation requires the final seasonal filter to use CrossValidation");
+        }
+        if (cv && (!Double.isFinite(period.doubleValue()) || period.doubleValue() < 2
+                || period.doubleValue() != period.intValue())) {
+            throw new X11Exception("Cross validation requires an integer seasonal period of at least 2");
+        }
+        if (cv && (spec.getCrossValidationSelectionTable() == null || spec.getCrossValidationSeasonalFilterOptions() == null)) {
+            throw new X11Exception("Missing cross validation configuration");
+        }
         return X11Context.builder()
                 .period(period)
                 .mode(spec.getMode())
                 .lowerSigma(spec.getLowerSigma())
                 .upperSigma(spec.getUpperSigma())
                 .trendFiltering((IQuasiSymmetricFiltering) FiltersToolkit.of(spec.getTrendFilter()))
-                .initialSeasonalFiltering(X11SeasonalFiltersFactory.of(spec.getInitialSeasonalFilter(), period))
-                .finalSeasonalFiltering(X11SeasonalFiltersFactory.of(spec.getFinalSeasonalFilter(), period))
+                .initialSeasonalFiltering(filtering(spec.getInitialSeasonalFilter(), period))
+                .finalSeasonalFiltering(filtering(spec.getFinalSeasonalFilter(), period))
+                .crossValidation(cv)
+                .crossValidationSelectionTable(spec.getCrossValidationSelectionTable())
+                .crossValidationSeasonalFilterOptions(spec.getCrossValidationSeasonalFilterOptions())
+                .backcastHorizon(horizon(spec.getBackcastHorizon(), period))
+                .forecastHorizon(horizon(spec.getForecastHorizon(), period))
                 .build();
+    }
+
+    private static boolean isCrossValidation(SeasonalFilterSpec spec) {
+        return spec instanceof DefaultSeasonalFilterSpec ds && ds.getOption() == SeasonalFilterOption.CrossValidation;
+    }
+
+    private static ISymmetricFiltering filtering(SeasonalFilterSpec spec, Number period) {
+        if (isCrossValidation(spec)) {
+            return X11SeasonalFiltersFactory.crossValidationFilter(period.intValue(), SeasonalFilterOption.S3X9);
+        }
+        return X11SeasonalFiltersFactory.of(spec, period);
+    }
+
+    private static int horizon(int value, Number period) {
+        return value < 0 ? -value * period.intValue() : value;
     }
 
     public static Builder builder() {

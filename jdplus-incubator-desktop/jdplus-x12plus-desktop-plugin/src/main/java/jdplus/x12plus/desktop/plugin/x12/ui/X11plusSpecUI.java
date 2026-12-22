@@ -33,6 +33,8 @@ import jdplus.x12plus.base.api.SeasonalFilterOption;
 import jdplus.x12plus.base.api.SeasonalFilterSpec;
 import jdplus.x12plus.base.api.DefaultSeasonalFilterSpec;
 import jdplus.x12plus.base.api.X11plusSpec;
+import jdplus.x12plus.base.api.CrossValidationTable;
+import jdplus.x12plus.base.api.CrossValidationSeasonalFilterOptions;
 import org.openide.util.NbBundle;
 import org.openide.util.NbBundle.Messages;
 
@@ -349,7 +351,75 @@ public class X11plusSpecUI implements IPropertyDescriptors {
         if (desc != null) {
             descs.add(desc);
         }
+        desc = cvTableDesc();
+        if (desc != null) {
+            descs.add(desc);
+        }
+        desc = cvOptionsDesc();
+        if (desc != null) {
+            descs.add(desc);
+        }
         return descs;
+    }
+
+    public CrossValidationTable getCrossValidationSelectionTable() {
+        return spec().getCrossValidationSelectionTable();
+    }
+
+    public void setCrossValidationSelectionTable(CrossValidationTable value) {
+        update(spec().toBuilder().crossValidationSelectionTable(value).build());
+    }
+
+    public CrossValidationSeasonalFilterOptions getCrossValidationSeasonalFilterOptions() {
+        return spec().getCrossValidationSeasonalFilterOptions();
+    }
+
+    public void setCrossValidationSeasonalFilterOptions(CrossValidationSeasonalFilterOptions value) {
+        update(spec().toBuilder().crossValidationSeasonalFilterOptions(value).build());
+    }
+
+    private boolean isCrossValidation() {
+        return !isDefault() && getX11FinalSeasonalFilter() == SeasonalFilterOption.CrossValidation;
+    }
+
+    @Messages({
+        "x11plusSpecUI.cvTable.name=Cross validation table",
+        "x11plusSpecUI.cvTable.desc=Intermediate table used to select the seasonal filter."
+    })
+    private EnhancedPropertyDescriptor cvTableDesc() {
+        if (!isCrossValidation()) {
+            return null;
+        }
+        try {
+            PropertyDescriptor desc = new PropertyDescriptor("CrossValidationSelectionTable", getClass());
+            EnhancedPropertyDescriptor edesc = new EnhancedPropertyDescriptor(desc, 13);
+            desc.setDisplayName(Bundle.x11plusSpecUI_cvTable_name());
+            desc.setShortDescription(Bundle.x11plusSpecUI_cvTable_desc());
+            edesc.setReadOnly(isRo());
+            return edesc;
+        } catch (IntrospectionException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    @Messages({
+        "x11plusSpecUI.cvOptions.name=Cross validation candidates",
+        "x11plusSpecUI.cvOptions.desc=Seasonal filters compared using RMSE."
+    })
+    private EnhancedPropertyDescriptor cvOptionsDesc() {
+        if (!isCrossValidation()) {
+            return null;
+        }
+        try {
+            PropertyDescriptor desc = new PropertyDescriptor("CrossValidationSeasonalFilterOptions", getClass());
+            EnhancedPropertyDescriptor edesc = new EnhancedPropertyDescriptor(desc, 14);
+            desc.setDisplayName(Bundle.x11plusSpecUI_cvOptions_name());
+            desc.setShortDescription(Bundle.x11plusSpecUI_cvOptions_desc());
+            edesc.setReadOnly(isRo());
+            return edesc;
+        } catch (IntrospectionException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     public SeasonalType getSeasonalType() {
@@ -438,16 +508,20 @@ public class X11plusSpecUI implements IPropertyDescriptors {
 
     public void setX11InitialSeasonalFilter(SeasonalFilterOption option) {
         SeasonalFilterSpec nspec = new DefaultSeasonalFilterSpec(option);
-        update(spec().toBuilder()
-                .initialSeasonalFilter(nspec)
-                .build());
+        X11plusSpec.Builder builder = spec().toBuilder().initialSeasonalFilter(nspec);
+        if (option == SeasonalFilterOption.CrossValidation) {
+            builder.finalSeasonalFilter(nspec);
+        }
+        update(builder.build());
     }
 
     public void setX11FinalSeasonalFilter(SeasonalFilterOption option) {
         SeasonalFilterSpec nspec = new DefaultSeasonalFilterSpec(option);
-        update(spec().toBuilder()
-                .finalSeasonalFilter(nspec)
-                .build());
+        X11plusSpec.Builder builder = spec().toBuilder().finalSeasonalFilter(nspec);
+        if (option == SeasonalFilterOption.CrossValidation || getX11InitialSeasonalFilter() == SeasonalFilterOption.CrossValidation) {
+            builder.initialSeasonalFilter(nspec);
+        }
+        update(builder.build());
     }
 
 //    ///////////////////////////////////////////////////////////////////////////
@@ -542,6 +616,8 @@ public class X11plusSpecUI implements IPropertyDescriptors {
                 EnhancedPropertyDescriptor edesc = new EnhancedPropertyDescriptor(desc, ISEAS_ID);
                 desc.setDisplayName(Bundle.x11plusSpecUI_iseasDesc_name());
                 desc.setShortDescription(Bundle.x11plusSpecUI_iseasDesc_desc());
+                edesc.setRefreshMode(EnhancedPropertyDescriptor.Refresh.All);
+                edesc.setReadOnly(isRo());
                 return edesc;
             } else {
                 PropertyDescriptor desc = new PropertyDescriptor("InitialSeasonalFilter", this.getClass(), "getInitialSeasonalFilter", null);
@@ -570,6 +646,8 @@ public class X11plusSpecUI implements IPropertyDescriptors {
                 EnhancedPropertyDescriptor edesc = new EnhancedPropertyDescriptor(desc, FSEAS_ID);
                 desc.setDisplayName(Bundle.x11plusSpecUI_fseasDesc_name());
                 desc.setShortDescription(Bundle.x11plusSpecUI_fseasDesc_desc());
+                edesc.setRefreshMode(EnhancedPropertyDescriptor.Refresh.All);
+                edesc.setReadOnly(isRo());
                 return edesc;
             } else {
                 PropertyDescriptor desc = new PropertyDescriptor("FinalSeasonalFilter", this.getClass(), "getFinalSeasonalFilter", null);

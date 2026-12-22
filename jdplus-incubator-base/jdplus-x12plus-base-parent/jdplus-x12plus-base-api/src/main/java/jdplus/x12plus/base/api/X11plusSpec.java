@@ -42,6 +42,9 @@ public class X11plusSpec {
     private FilterSpec trendFilter;
     private SeasonalFilterSpec initialSeasonalFilter, finalSeasonalFilter;
 
+    private CrossValidationSeasonalFilterOptions crossValidationSeasonalFilterOptions;
+    private CrossValidationTable crossValidationSelectionTable;
+
     /**
      * Lower sigma value for extreme values detection [sigmalim option in
      * X12-arima].
@@ -85,6 +88,8 @@ public class X11plusSpec {
     @LombokWorkaround
     public static Builder builder() {
         return new Builder()
+                .crossValidationSeasonalFilterOptions(CrossValidationSeasonalFilterOptions.Default)
+                .crossValidationSelectionTable(CrossValidationTable.B3)
                 .forecastHorizon(DEFAULT_FORECAST_HORIZON)
                 .backcastHorizon(DEFAULT_BACKCAST_HORIZON)
                 .seasonal(true)

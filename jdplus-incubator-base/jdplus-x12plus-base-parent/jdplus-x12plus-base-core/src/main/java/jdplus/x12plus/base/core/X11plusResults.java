@@ -11,6 +11,8 @@ import jdplus.sa.base.api.SeriesDecomposition;
 import jdplus.toolkit.base.api.information.GenericExplorable;
 import jdplus.toolkit.base.api.timeseries.TsData;
 import jdplus.toolkit.base.api.timeseries.TsDomain;
+import java.util.Map;
+import jdplus.x12plus.base.api.CrossValidationTable;
 
 /**
  *
@@ -27,6 +29,9 @@ public class X11plusResults implements GenericExplorable{
     TsData d1, d2, d4, d5, d6, d7, d8, d10, d11, d12, d13;
 
     DecompositionMode mode;
+
+    @lombok.Builder.Default
+    Map<CrossValidationTable, CrossValidation.Result> crossValidationResults = Map.of();
 
     public SeriesDecomposition asDecomposition(){
         return SeriesDecomposition.builder(mode)

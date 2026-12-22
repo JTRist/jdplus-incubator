@@ -20,6 +20,7 @@ import jdplus.toolkit.base.core.data.DataBlock;
 import jdplus.toolkit.base.core.math.linearfilters.SymmetricFilter;
 import jdplus.toolkit.base.api.data.DoubleSeq;
 import jdplus.toolkit.base.core.math.linearfilters.IFiltering;
+import jdplus.x12plus.base.api.CrossValidationTable;
 
 /**
  *
@@ -65,11 +66,17 @@ public class X11BStep {
     private DoubleSeq b1, b2, b3, b4, b4a, b4anorm, b4d, b4g, b5, b6,
             b7, b8, b9, b9g, b10, b11, b13, b17, b20;
     private int b2drop;
+    private SeasonalFilterSelection selection;
 
     public X11BStep() {
     }
 
     public void process(DoubleSeq input, X11Context context) {
+        process(input, context, new SeasonalFilterSelection());
+    }
+
+    void process(DoubleSeq input, X11Context context, SeasonalFilterSelection selection) {
+        this.selection = selection;
         b1 = input;
         b2(context);
         b3(context);
@@ -97,7 +104,7 @@ public class X11BStep {
     }
 
     private void b4(X11Context context) {
-        IFiltering filter = context.getInitialSeasonalFiltering();
+        IFiltering filter = selection.filter(context, CrossValidationTable.B3, b3, true);
         b4a = filter.process(b3);
         b4anorm = DefaultSeasonalNormalizer.normalize(b4a, 0, context);
         b4d = context.remove(b3, b4anorm);
@@ -111,7 +118,7 @@ public class X11BStep {
     }
 
     private void b5(X11Context context) {
-        IFiltering filter = context.getInitialSeasonalFiltering();
+        IFiltering filter = selection.filter(context, CrossValidationTable.B4, b4g, true);
         DoubleSeq b5a = filter.process(b4g);
         b5 = DefaultSeasonalNormalizer.normalize(b5a, b2drop, context);
     }
@@ -132,7 +139,7 @@ public class X11BStep {
     }
 
     private void b9(X11Context context) {
-        IFiltering filter = context.getFinalSeasonalFiltering();
+        IFiltering filter = selection.filter(context, CrossValidationTable.B8, b8, false);
         DoubleSeq b9a = filter.process(b8);
         DoubleSeq b9c = DefaultSeasonalNormalizer.normalize(b9a, 0, context);
         DoubleSeq b9d = context.remove(b8, b9c);
@@ -145,7 +152,7 @@ public class X11BStep {
     }
 
     private void bfinal(X11Context context) {
-        IFiltering filter = context.getFinalSeasonalFiltering();
+        IFiltering filter = selection.filter(context, null, b9g, false);
         DoubleSeq b10a = filter.process(b9g);
         b10 = DefaultSeasonalNormalizer.normalize(b10a, 0, context);
         b11 = context.remove(b1, b10);
